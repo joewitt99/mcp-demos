@@ -93,8 +93,15 @@ def _html(redirect_uri: str, issuer: str | None = None) -> str:
     details.scope-ref table {{ width: 100%; border-collapse: collapse; margin-top: 0.25rem; }}
     details.scope-ref th, details.scope-ref td {{ padding: 0.3rem 0.5rem; text-align: left; border-bottom: 1px solid #eee; }}
     details.scope-ref th {{ font-weight: 600; color: #444; background: #fafafa; }}
-    .xaa-section {{ margin-top: 2.5rem; padding-top: 1.5rem; border-top: 2px solid #e5e5e5; }}
-    .xaa-section h2 {{ font-size: 1.1rem; margin: 0 0 0.35rem; }}
+    .tabs {{ display: flex; gap: 0.25rem; border-bottom: 2px solid #e5e5e5; margin: 1.5rem 0 1rem; }}
+    .tab {{ margin: 0 0 -2px; padding: 0.6rem 1rem; background: none; color: #555;
+            border: none; border-bottom: 2px solid transparent; border-radius: 0;
+            font-weight: 500; }}
+    .tab:hover {{ color: #0a66c2; }}
+    .tab[aria-selected="true"] {{ color: #0a66c2; border-bottom-color: #0a66c2; }}
+    .tab:focus-visible {{ outline: 2px solid #0a66c2; outline-offset: -2px; }}
+    .shared-section {{ margin-top: 2rem; padding-top: 1.25rem; border-top: 2px solid #e5e5e5; }}
+    .shared-section h2 {{ font-size: 1.1rem; margin: 0 0 0.35rem; }}
     .xaa-field {{ margin-top: 0.9rem; }}
     .xaa-field .xaa-label {{ font-weight: 500; font-size: 0.85rem; margin-bottom: 0.25rem; }}
     .method-note {{ background: #f6f8fa; border: 1px solid #d8dee4; border-radius: 6px;
@@ -148,15 +155,44 @@ def _html(redirect_uri: str, issuer: str | None = None) -> str:
   <div id="loading" class="hidden">Working…</div>
 
   <!-- Step 3: workload configuration -->
-  <form id="workload-form" class="hidden">
+  <form id="workload-form" class="hidden" novalidate>
     <div class="callout">Logged in as tenant <code id="logged-in-domain"></code>.</div>
 
-    <div class="xaa-section">
-      <h2>Cross-App-Access (XAA) connector values</h2>
+    <div class="tabs" role="tablist" aria-label="Authorization method">
+      <button type="button" class="tab" role="tab" id="tab-cas"
+              aria-controls="panel-cas" aria-selected="true">Custom authorization server</button>
+      <button type="button" class="tab" role="tab" id="tab-xaa"
+              aria-controls="panel-xaa" aria-selected="false" tabindex="-1">Cross-App Access (XAA)</button>
+    </div>
+
+    <!-- Tab 1 (default): direct Okta access tokens from a custom auth server -->
+    <div class="tab-panel" role="tabpanel" id="panel-cas" aria-labelledby="tab-cas">
       <div class="subtle" style="margin-bottom: 0.5rem;">
-        Paste these into Okta when you add this server as a resource server
-        connector. XAA needs no client ID or secret &mdash; trust comes from the
-        ID-JAG's signature, which this server validates against your Okta JWKS.
+        Clients call <code>/mcp</code> with access tokens issued directly by your
+        Okta custom authorization server.
+      </div>
+
+      <label for="custom_issuer">Custom authorization server issuer</label>
+      <input id="custom_issuer" type="url" required
+             placeholder="https://your-tenant.okta.com/oauth2/aus...">
+      <div class="hint">Full Okta custom auth server URL (not the org URL).</div>
+
+      <label for="audience">Audience</label>
+      <input id="audience" type="text" required placeholder="api://default">
+
+      <label for="clients">Workload client IDs (comma-separated)</label>
+      <input id="clients" type="text" placeholder="0oaXXXX...,0oaYYYY...">
+      <div class="hint">Leave empty to allow any client ID. Matches <code>cid</code> claim.</div>
+    </div>
+
+    <!-- Tab 2: Cross-App-Access / ID-JAG -->
+    <div class="tab-panel hidden" role="tabpanel" id="panel-xaa" aria-labelledby="tab-xaa">
+      <div class="subtle" style="margin-bottom: 0.5rem;">
+        A requesting app redeems an ID-JAG at this server's <code>/token</code>
+        endpoint for an access token. Paste these values into Okta when you add
+        this server as a resource server connector. XAA needs no client secret
+        &mdash; trust comes from the ID-JAG's signature, which this server
+        validates against your Okta JWKS.
       </div>
 
       <div class="xaa-field">
@@ -212,34 +248,26 @@ def _html(redirect_uri: str, issuer: str | None = None) -> str:
       <button id="gen-creds-btn" type="button">Generate client ID</button>
       <div id="rc-msg" class="msg hidden"></div>
 
+      <label for="idjag_issuer">ID-JAG issuer (optional)</label>
+      <input id="idjag_issuer" type="url"
+             placeholder="https://your-tenant.okta.com/oauth2/aus...">
+      <div class="hint">Okta auth server URL that mints ID-JAG assertions. Often
+        the same as the issuer on the Custom authorization server tab. Leave
+        empty if you don't use XAA.</div>
+
       <label for="idjag_clients">ID-JAG client IDs (optional, comma-separated)</label>
       <input id="idjag_clients" type="text" placeholder="0oaXXXX...,0oaYYYY...">
       <div class="hint">Okta apps allowed to redeem an ID-JAG here, matched against
         the assertion's <code>client_id</code> claim. Leave empty to allow any.
-        Separate from Workload client IDs above, which governs direct
-        <code>/mcp</code> tokens &mdash; neither list affects the other.</div>
+        Separate from the workload client IDs on the Custom authorization server
+        tab &mdash; neither list affects the other.</div>
     </div>
 
-    <label for="custom_issuer">Custom authorization server issuer</label>
-    <input id="custom_issuer" type="url" required
-           placeholder="https://your-tenant.okta.com/oauth2/aus...">
-    <div class="hint">Full Okta custom auth server URL (not the org URL).</div>
-
-    <label for="audience">Audience</label>
-    <input id="audience" type="text" required placeholder="api://default">
-
-    <label for="idjag_issuer">ID-JAG issuer (optional)</label>
-    <input id="idjag_issuer" type="url"
-           placeholder="https://your-tenant.okta.com/oauth2/aus...">
-    <div class="hint">Okta auth server URL that mints ID-JAG assertions
-      (Cross-App-Access). Often the same as the custom auth server issuer above.
-      Leave empty if you only use direct Okta access tokens.</div>
-
-    <label for="clients">Workload client IDs (comma-separated)</label>
-    <input id="clients" type="text" placeholder="0oaXXXX...,0oaYYYY...">
-    <div class="hint">Leave empty to allow any client ID. Matches <code>cid</code> claim.</div>
-
-    <label style="display: flex; align-items: center; gap: 0.5rem; margin-top: 1.25rem;">
+    <!-- Shared: applies to tokens from both methods -->
+    <div class="shared-section">
+      <h2>Tool access</h2>
+      <div class="hint" style="margin-top: 0;">Applies to both authorization methods.</div>
+    <label style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem;">
       <input id="enforce" type="checkbox" style="width: auto;">
       Restrict tool access by scope
     </label>
@@ -252,8 +280,9 @@ def _html(redirect_uri: str, issuer: str | None = None) -> str:
     </div>
     <details class="scope-ref">
       <summary>Show scope reference</summary>
-      <p>Define these scopes on your Okta custom authorization server and
-         grant them to your workload client. The wildcard
+      <p>Define these scopes on your Okta authorization server and grant
+         them to your workload client (custom authorization server) or your
+         requesting app (XAA). The wildcard
          <code>{wildcard_scope}</code> covers every category.</p>
       <table>
         <thead><tr><th>Tool prefix</th><th>Required scope</th></tr></thead>
@@ -263,6 +292,7 @@ def _html(redirect_uri: str, issuer: str | None = None) -> str:
         </tbody>
       </table>
     </details>
+    </div>
 
     <button id="save-btn" type="submit">Save configuration</button>
     <button id="signout-btn" class="secondary" type="button">Sign out</button>
@@ -370,8 +400,40 @@ async function loadWorkload() {{
   return r.json();
 }}
 
+const TABS = ['cas', 'xaa'];
+function selectTab(name, focus) {{
+  for (const t of TABS) {{
+    const on = t === name;
+    const tab = document.getElementById('tab-' + t);
+    tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById('panel-' + t).classList.toggle('hidden', !on);
+    if (on && focus) tab.focus();
+  }}
+}}
+function onTabKey(ev) {{
+  const i = TABS.indexOf(ev.target.id.replace('tab-', ''));
+  let n = null;
+  if (ev.key === 'ArrowRight') n = (i + 1) % TABS.length;
+  else if (ev.key === 'ArrowLeft') n = (i - 1 + TABS.length) % TABS.length;
+  else if (ev.key === 'Home') n = 0;
+  else if (ev.key === 'End') n = TABS.length - 1;
+  if (n === null) return;
+  ev.preventDefault();
+  selectTab(TABS[n], true);
+}}
+
 async function saveWorkload(ev) {{
   ev.preventDefault();
+  // The form is novalidate: a required field on the hidden tab would otherwise
+  // block submit with no visible message. Switch to its tab, then report.
+  const bad = ev.target.querySelector(':invalid');
+  if (bad) {{
+    const panel = bad.closest('.tab-panel');
+    if (panel) selectTab(panel.id.replace('panel-', ''), false);
+    bad.reportValidity();
+    return;
+  }}
   const btn = document.getElementById('save-btn');
   btn.disabled = true;
   msg('workload-msg', 'Saving…', 'ok');
@@ -451,6 +513,7 @@ function signOut() {{
 
 async function showWorkload() {{
   only('workload-form');
+  selectTab('cas', false);
   document.getElementById('logged-in-domain').textContent = SS.getItem('domain');
   try {{
     const cfg = await loadWorkload();
@@ -535,6 +598,11 @@ async function main() {{
   document.getElementById('workload-form').onsubmit = saveWorkload;
   document.getElementById('signout-btn').onclick = signOut;
   document.getElementById('gen-creds-btn').onclick = generateClientId;
+  for (const t of TABS) {{
+    const tab = document.getElementById('tab-' + t);
+    tab.onclick = () => selectTab(t, false);
+    tab.onkeydown = onTabKey;
+  }}
 
   const url = new URL(window.location.href);
   const code = url.searchParams.get('code');
