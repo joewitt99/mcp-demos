@@ -2,7 +2,7 @@
 
 A demo [Model Context Protocol](https://modelcontextprotocol.io) server exposing **100 tools across 10 categories** — text, math, encoding, hashing, date/time, random, color, units, data, and fun. Useful for exercising MCP clients against a non-trivial tool surface, including paginated `tools/list` and Okta-backed OAuth.
 
-- **Transport:** Streamable HTTP (stateful — issues `Mcp-Session-Id` on `initialize`)
+- **Transport:** Streamable HTTP (stateful by default — issues `Mcp-Session-Id` on `initialize`; set `FASTMCP_STATELESS_HTTP=true` to run stateless and scale out. The Terraform deploy does this by default)
 - **Auth:** Two paths — (1) direct Okta JWT access tokens, and (2) **ID-JAG / Cross-App-Access**: the server acts as a Resource Authorization Server, redeeming an ID-JAG at `/token` for an opaque access token it mints itself. Multi-tenant — customers self-onboard at `/config`. Per-tenant settings persist to AWS SSM.
 - **Image:** [`joewitt99/swiss-army-mcp`](https://hub.docker.com/r/joewitt99/swiss-army-mcp) — `linux/amd64`, `linux/arm64`
 

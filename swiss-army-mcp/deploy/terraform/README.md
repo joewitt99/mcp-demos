@@ -131,4 +131,14 @@ The settings persist to SSM under `/swiss-army-mcp/tenants/<their-domain>`.
   reference, and Fargate pulls at task start, so a missing tag fails quietly:
   the new task never passes `/healthz`, the ALB keeps serving the old
   revision, and `terraform apply` still reports success.
+- **Scaling out / sessions**: the transport runs stateless by default
+  (`stateless_http = true`): no `Mcp-Session-Id` is issued, so any task can
+  serve any request and you can raise `desired_count` for load testing. With
+  `stateless_http = false` the server issues sessions and returns
+  `404 Session not found` for IDs it doesn't hold, which is useful for testing
+  client recovery but only works with `desired_count = 1` (enforced at plan).
+  Two things stay per-task even when stateless: opaque tokens minted at
+  `/token` (ID-JAG) are held in memory on the task that minted them, and
+  tenants registered through `/config` reach other tasks only after they
+  restart. Okta workload JWTs and `MCP_AUTH_DISABLED` work across tasks.
 - **Cost**: ALB + a single Fargate task. No per-customer infrastructure.
