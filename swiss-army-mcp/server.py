@@ -1031,4 +1031,6 @@ if __name__ == "__main__":
     # Stateful HTTP (default): server issues an Mcp-Session-Id on initialize
     # and returns 404 for requests carrying an unknown session ID, per the
     # MCP Streamable HTTP spec. Useful for exercising client-side recovery.
+    # Set FASTMCP_STATELESS_HTTP=true (FastMCP reads it) to run stateless,
+    # which is required to put more than one instance behind a load balancer.
     mcp.run(transport="http", host=host, port=port)

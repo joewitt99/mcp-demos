@@ -90,6 +90,23 @@ variable "log_retention_days" {
   default     = 14
 }
 
+variable "stateless_http" {
+  description = "Run the MCP Streamable HTTP transport stateless (sets FASTMCP_STATELESS_HTTP). No Mcp-Session-Id is issued and every request is self-contained, so requests can land on any task. Required when desired_count > 1: in stateful mode a session lives only on the task that handled `initialize`, and other tasks answer 404 Session not found. Set false to exercise client-side session recovery on a single task."
+  type        = bool
+  default     = true
+}
+
+variable "desired_count" {
+  description = "Number of Fargate tasks behind the ALB. Values above 1 need stateless_http = true."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.desired_count >= 1
+    error_message = "desired_count must be at least 1."
+  }
+}
+
 variable "name" {
   description = "Name prefix for every resource in this stack (ALB, target group, ECS cluster/service, IAM roles, SGs, log group). Must be unique per stack in the same account+region — change it when running a second instance alongside the first. Keep the default for the original stack so Terraform sees no renames."
   type        = string

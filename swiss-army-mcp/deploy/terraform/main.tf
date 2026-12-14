@@ -238,6 +238,7 @@ resource "aws_ecs_task_definition" "this" {
       { name = "MCP_BASE_URL", value = local.mcp_base_url },
       { name = "MCP_TENANTS_PREFIX", value = local.tenants_prefix },
       { name = "AWS_REGION", value = var.aws_region },
+      { name = "FASTMCP_STATELESS_HTTP", value = tostring(var.stateless_http) },
     ]
     logConfiguration = {
       logDriver = "awslogs"
@@ -251,10 +252,17 @@ resource "aws_ecs_task_definition" "this" {
 }
 
 resource "aws_ecs_service" "this" {
+  lifecycle {
+    precondition {
+      condition     = var.stateless_http || var.desired_count == 1
+      error_message = "desired_count > 1 requires stateless_http = true; stateful MCP sessions are pinned to one task and other tasks return 404 Session not found."
+    }
+  }
+
   name                              = local.name
   cluster                           = aws_ecs_cluster.this.id
   task_definition                   = aws_ecs_task_definition.this.arn
-  desired_count                     = 1
+  desired_count                     = var.desired_count
   launch_type                       = "FARGATE"
   health_check_grace_period_seconds = 60
 
